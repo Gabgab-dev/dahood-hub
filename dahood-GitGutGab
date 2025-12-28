@@ -1,0 +1,150 @@
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+local Camera = Workspace.CurrentCamera
+local UserInputService = game:GetService("UserInputService")
+
+local Settings = {
+    SilentAim = false,
+    Godmode = false,
+    Noclip = false,
+    AutoStomp = false,
+    ESP = false,
+    Fly = false,
+    Speed = 100,
+    FlySpeed = 50,
+    CashAura = false,
+    KillAura = false
+}
+
+local ClosestPlayer = nil
+local Flying = false
+
+local mt = getrawmetatable(game)
+local old = mt.__namecall
+setreadonly(mt, false)
+mt.__namecall = newcclosure(function(self, ...)
+    local method = getnamecallmethod()
+    local args = {...}
+    if method == "FireServer" and self.Name == "MainEvent" and Settings.SilentAim then
+        if ClosestPlayer and ClosestPlayer.Character and ClosestPlayer.Character:FindFirstChild("Head") then
+            args[1] = ClosestPlayer.Character.Head.Position
+        end
+    end
+    return old(self, unpack(args))
+end)
+setreadonly(mt, true)
+
+RunService.RenderStepped:Connect(function()
+    if Settings.SilentAim then
+        ClosestPlayer = nil
+        local dist = math.huge
+        for _, p in pairs(Players:GetPlayers()) do
+            if p ~= LocalPlayer and p.Character and p.Character:FindFirstChild("Head") then
+                local pos, onscreen = Camera:WorldToViewportPoint(p.Character.Head.Position)
+                if onscreen then
+                    local mag = (Vector2.new(pos.X, pos.Y) - Vector2.new(Camera.ViewportSize.X/2, Camera.ViewportSize.Y/2)).Magnitude
+                    if mag < dist then
+                        ClosestPlayer = p
+                        dist = mag
+                    end
+                end
+            end
+        end
+    end
+end)
+
+spawn(function()
+    while task.wait() do
+        if Settings.Godmode and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+            LocalPlayer.Character.Humanoid.Health = LocalPlayer.Character.Humanoid.MaxHealth
+        end
+    end
+end)
+
+RunService.Stepped:Connect(function()
+    if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+        if Settings.Noclip then
+            for _, v in pairs(LocalPlayer.Character:GetDescendants()) do
+                if v:IsA("BasePart") then
+                    v.CanCollide = false
+                end
+            end
+        end
+        LocalPlayer.Character.HumanoidRootPart.Velocity = LocalPlayer.Character.Humanoid.MoveDirection * Settings.Speed
+    end
+end)
+
+spawn(function()
+    while task.wait(0.3) do
+        if Settings.AutoStomp or Settings.CashAura then
+            for _, p in pairs(Players:GetPlayers()) do
+                if p ~= LocalPlayer and p.Character and p.Character.Humanoid.Health == 0 then
+                    local body = Workspace:FindFirstChild(p.Name.."'s Dead Body") or p.Character
+                    if body and body:FindFirstChildWhichIsA("ClickDetector") then
+                        fireclickdetector(body:FindFirstChildWhichIsA("ClickDetector"))
+                    end
+                end
+            end
+        end
+    end
+end)
+
+local sg = Instance.new("ScreenGui")
+sg.Parent = LocalPlayer:WaitForChild("PlayerGui")
+sg.ResetOnSpawn = false
+
+local frame = Instance.new("Frame")
+frame.Parent = sg
+frame.Size = UDim2.new(0, 350, 0, 600)
+frame.Position = UDim2.new(0.5, -175, 0.5, -300)
+frame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+frame.BorderColor3 = Color3.fromRGB(255, 0, 255)
+frame.Draggable = true
+frame.Active = true
+
+local title = Instance.new("TextLabel")
+title.Parent = frame
+title.Size = UDim2.new(1, 0, 0, 60)
+title.Text = "Gabgab Ultimate Hub"
+title.BackgroundColor3 = Color3.fromRGB(40, 0, 40)
+title.TextColor3 = Color3.new(1, 1, 1)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 24
+
+local scroll = Instance.new("ScrollingFrame")
+scroll.Parent = frame
+scroll.Size = UDim2.new(1, -10, 1, -70)
+scroll.Position = UDim2.new(0, 5, 0, 65)
+scroll.BackgroundTransparency = 1
+scroll.ScrollBarThickness = 8
+
+local y = 10
+
+local function addToggle(name, setting)
+    local btn = Instance.new("TextButton")
+    btn.Parent = scroll
+    btn.Size = UDim2.new(0.9, 0, 0, 50)
+    btn.Position = UDim2.new(0.05, 0, 0, y)
+    btn.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+    btn.TextColor3 = Color3.new(1, 1, 1)
+    btn.Text = name .. ": OFF"
+    btn.Font = Enum.Font.Gotham
+    btn.TextSize = 20
+    btn.MouseButton1Click:Connect(function()
+        Settings[setting] = not Settings[setting]
+        btn.Text = name .. ": " .. (Settings[setting] and "ON" or "OFF")
+        btn.BackgroundColor3 = Settings[setting] and Color3.fromRGB(0, 170, 0) or Color3.fromRGB(50, 50, 50)
+    end)
+    y = y + 60
+end
+
+addToggle("Silent Aim", "SilentAim")
+addToggle("Godmode", "Godmode")
+addToggle("Noclip", "Noclip")
+addToggle("Auto Stomp", "AutoStomp")
+addToggle("Cash Aura", "CashAura")
+addToggle("ESP", "ESP")
+
+scroll.CanvasSize = UDim2.new(0, 0, 0, y)
